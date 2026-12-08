@@ -1,0 +1,18 @@
+services:
+  chapa:
+    build: .
+    image: fem2-chapa-octave:latest
+    volumes:
+      - .:/work
+    command: ["rodar-chapa"]
+
+  octave:
+    build: .
+    image: fem2-chapa-octave:latest
+    volumes:
+      - .:/work
+    stdin_open: true
+    tty: true
+    command: ["octave-cli"]
+    profiles:
+      - interativo

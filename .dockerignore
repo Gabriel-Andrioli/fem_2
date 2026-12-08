@@ -1,0 +1,7 @@
+*.pdf
+figuras/
+saida/
+__pycache__/
+*.tex
+*.py
+.git/
