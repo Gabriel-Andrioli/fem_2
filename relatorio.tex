@@ -1,0 +1,241 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[utf8]{inputenc}
+  \usepackage[T1]{fontenc}
+  \usepackage{lmodern}
+\else
+  \usepackage{fontspec}
+\fi
+
+\usepackage[brazil]{babel}
+\usepackage[margin=2.3cm,headheight=14pt]{geometry}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{caption}
+\usepackage[hidelinks]{hyperref}
+
+\captionsetup{
+  font=small,
+  labelfont=bf,
+  justification=centering
+}
+\captionsetup[table]{skip=6pt}
+\captionsetup[figure]{skip=5pt}
+\setlength{\intextsep}{8pt plus 2pt minus 2pt}
+
+\titleformat{\section}
+  {\large\bfseries}
+  {}
+  {0pt}
+  {}
+  [\vspace{2pt}\titlerule]
+
+\titlespacing*{\section}{0pt}{14pt}{8pt}
+\titlespacing*{\subsection}{0pt}{10pt}{4pt}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small Relatório da aplicação}
+\fancyhead[R]{\small GABRIEL ANDRIOLI FONSECA}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0pt}
+
+\fancypagestyle{plain}{
+  \fancyhf{}
+  \fancyfoot[C]{\small\thepage}
+  \renewcommand{\headrulewidth}{0pt}
+  \renewcommand{\footrulewidth}{0pt}
+}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+
+\begin{document}
+\thispagestyle{plain}
+
+\begin{center}
+  {\small Universidade Federal de Juiz de Fora}\\
+  {\small Departamento de Mecânica Aplicada e Computacional}\\
+  {\small Introdução ao Método dos Elementos Finitos}\\[6pt]
+  \rule{\textwidth}{1.2pt}\\[10pt]
+  {\LARGE\bfseries Relatório da aplicação}\\[6pt]
+  {\large GABRIEL ANDRIOLI FONSECA}\\[6pt]
+  \rule{\textwidth}{0.8pt}
+\end{center}
+
+\section*{Descrição do Problema}
+
+O problema consiste na análise estática linear em Estado Plano de Tensões de uma chapa retangular isotrópica, engastada em toda a borda esquerda ($x = 0$). A estrutura está submetida a uma força concentrada vertical para baixo $F$ aplicada no ponto médio da borda superior $(L/2, H)$ e a uma carga uniformemente distribuída horizontal $q$ para a direita atuando ao longo de toda a borda direita ($x = L$), conforme ilustrado na Figura~1.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.68\textwidth]{saida/chapa.png}
+  \caption{Esquema geométrico e de carregamentos da chapa plana proposta.}
+\end{figure}
+
+\section*{Parâmetros}
+
+\begin{table}[H]
+  \centering
+  \caption{Parâmetros geométricos e de carregamento adotados.}
+  \begin{tabular}{@{}lcccc@{}}
+    \toprule
+    & $L$ (m) & $h$ (m) & $q$ (kN/m) & $F$ (kN) \\
+    \midrule
+    GABRIEL ANDRIOLI FONSECA & 6 & 3 & 2 & 2 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+A chapa é de aço estrutural com módulo de elasticidade $E = 200\text{ GPa} = 200 \times 10^6\text{ kN/m}^2$ e coeficiente de Poisson $\nu = 0{,}3$, modelada em Estado Plano de Tensões (\texttt{iopt = 1} em \texttt{fematiso.m}) com espessura unitária $t = 1\text{ m}$ (consistente com o carregamento distribuído $q$ em $\text{kN/m}$). Todos os cálculos em \texttt{chapa\_main.m} utilizam unidades consistentes de $\text{kN}$ e $\text{m}$, fornecendo deslocamentos nodais em $\text{m}$ e tensões elementares em $\text{kN/m}^2$ ($\text{kPa}$).
+
+\section*{Discretização e Módulos}
+
+Para a malha mínima de \textbf{3 elementos finitos (5 nós)}, foram utilizados:
+\begin{itemize}[leftmargin=1.5em, itemsep=3pt, topsep=4pt]
+  \item 4 nós nos cantos do retângulo (sendo os 2 da borda esquerda usados no engaste e os 2 da borda direita para aplicação da carga distribuída $q$);
+  \item 1 nó obrigatório no ponto médio da borda superior $(L/2, H)$ para aplicação da força concentrada $F$.
+\end{itemize}
+
+Ligando esse nó superior central aos dois cantos inferiores, a chapa é particionada exatamente em 3 elementos triangulares lineares (CST) sem necessidade de criar um nó intermediário em $(L/2, 0)$. Nas discretizações seguintes, a malha é refinada horizontalmente em sub-retângulos divididos por diagonais: 2 sub-retângulos na malha intermediária de 4 elementos (6 nós) e 4 sub-retângulos na malha refinada de 8 elementos (10 nós), seguindo a mesma topologia do exemplo-base.
+
+\vspace{6pt}
+Foram usados 7 módulos na aplicação:
+\begin{itemize}[leftmargin=1.5em, itemsep=3pt, topsep=4pt]
+  \item \texttt{chapa\_main.m}: coordena as chamadas, gera a malha selecionada (\texttt{nel\_malha}), monta rigidez e vetor de forças, resolve o sistema e calcula as tensões;
+  \item \texttt{fematiso.m}: constrói a matriz constitutiva $\mathbf{C}$ para material isotrópico (Estado Plano de Tensões);
+  \item \texttt{fekine2d.m}: constrói a matriz cinemática $\mathbf{B}$ a partir das derivadas das funções de forma;
+  \item \texttt{feeldof.m}: faz a ligação entre os nós de cada elemento e os índices globais de graus de liberdade;
+  \item \texttt{feasmbl1.m}: soma as matrizes de rigidez elementares na matriz de rigidez global;
+  \item \texttt{feaplyc2.m}: impõe as condições de contorno de engaste;
+  \item \texttt{plot\_chapa.m}: gera os gráficos da malha original vs.\ deformada e dos mapas de tensões ($\sigma_x$, $\sigma_y$ e $\tau_{xy}$).
+\end{itemize}
+
+\subsection*{Refinamento da malha, carregamentos e pós-processamento}
+
+A discretização é controlada em \texttt{chapa\_main.m} pela variável \texttt{nel\_malha}, avaliando as três configurações especificadas na Tabela~2.
+
+\begin{table}[H]
+  \centering
+  \caption{Discretizações avaliadas para a chapa plana.}
+  \begin{tabular}{@{}lccc@{}}
+    \toprule
+    Malha & Elementos & Nós & Graus de liberdade (GDLs) \\
+    \midrule
+    Mínima & 3 & 5 & 10 \\
+    Intermediária (grade $2\times 1$) & 4 & 6 & 12 \\
+    Refinada (grade $4\times 1$) & 8 & 10 & 20 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Em cada triângulo linear (CST), a conectividade é ordenada em sentido anti-horário para garantir área positiva $A > 0$. Como as funções de forma são lineares, suas derivadas espaciais (\texttt{dhdx} e \texttt{dhdy}) e a matriz cinemática $\mathbf{B}$ são constantes em todo o elemento, resultando na matriz de rigidez elementar $\mathbf{k}_e = t A\,\mathbf{B}^T \mathbf{C} \mathbf{B}$.
+
+As condições de contorno são impostas por \texttt{feaplyc2.m} em todos os nós da borda esquerda ($x = 0$), prescrevendo $u = v = 0$. Quanto aos carregamentos, a força concentrada $F = 2\text{ kN}$ é aplicada diretamente com sinal negativo ($-F$) no GDL vertical $v$ do nó $(3{,}0;\; 3{,}0)$, enquanto a carga distribuída uniforme $q = 2\text{ kN/m}$ ao longo da borda direita ($L_{\text{aresta}} = 3\text{ m}$) é convertida em forças nodais consistentes horizontais iguais a $q L_{\text{aresta}}/2 = 3\text{ kN}$ em cada extremidade da aresta (resultante total de $6\text{ kN}$ na direção $+x$).
+
+No pós-processamento, obtém-se para cada elemento o vetor de deformações $\{\varepsilon\} = \mathbf{B}\{u_e\}$ e o vetor de tensões constantes $\{\sigma\} = \mathbf{C}\{\varepsilon\} = [\sigma_x\;\; \sigma_y\;\; \tau_{xy}]^T$. Em \texttt{plot\_chapa.m}, a configuração deformada é traçada com fator de amplificação automático (\texttt{scale = 0.15 * max\_dim / max\_disp}, da ordem de $1{,}35 \times 10^7\times$ na malha de 8 elementos) acompanhada dos mapas de cores de $\sigma_x$, $\sigma_y$ e $\tau_{xy}$ por elemento.
+
+\section*{Resultados}
+
+Para comparar diretamente a convergência entre as três discretizações, a Tabela~3 reúne os deslocamentos horizontais ($u$) e verticais ($v$) nos 5 pontos-chave comuns a todas as malhas: $(0,0)$, $(0,3)$, $(3,3)$, $(6,0)$ e $(6,3)$. As tensões constantes calculadas em cada elemento ($\sigma_x$, $\sigma_y$ e $\tau_{xy}$) para 3, 4 e 8 elementos estão listadas na Tabela~4, e os gráficos correspondentes são apresentados nas Figuras~2 a~7.
+
+\begin{table}[H]
+  \centering
+  \caption{Comparação dos deslocamentos nodais ($u$, $v$) nos 5 pontos-chave comuns às três discretizações.}
+  \resizebox{\textwidth}{!}{%
+    \begin{tabular}{@{}lcccccc@{}}
+      \toprule
+      & \multicolumn{2}{c}{3 elementos} & \multicolumn{2}{c}{4 elementos} & \multicolumn{2}{c}{8 elementos} \\
+      \cmidrule(lr){2-3} \cmidrule(lr){4-5} \cmidrule(lr){6-7}
+      Ponto (m) & $u$ (m) & $v$ (m) & $u$ (m) & $v$ (m) & $u$ (m) & $v$ (m) \\
+      \midrule
+      $(0{,}0;\; 0{,}0)$ & $0{,}0000$ & $0{,}0000$ & $0{,}0000$ & $0{,}0000$ & $0{,}0000$ & $0{,}0000$ \\
+      $(0{,}0;\; 3{,}0)$ & $0{,}0000$ & $0{,}0000$ & $0{,}0000$ & $0{,}0000$ & $0{,}0000$ & $0{,}0000$ \\
+      $(3{,}0;\; 3{,}0)$ & $3{,}4931 \times 10^{-8}$ & $-3{,}0198 \times 10^{-8}$ & $3{,}3030 \times 10^{-8}$ & $-3{,}5627 \times 10^{-8}$ & $3{,}5584 \times 10^{-8}$ & $-4{,}1459 \times 10^{-8}$ \\
+      $(6{,}0;\; 0{,}0)$ & $5{,}3543 \times 10^{-8}$ & $-3{,}5940 \times 10^{-8}$ & $5{,}4771 \times 10^{-8}$ & $-3{,}4091 \times 10^{-8}$ & $5{,}2897 \times 10^{-8}$ & $-4{,}3262 \times 10^{-8}$ \\
+      $(6{,}0;\; 3{,}0)$ & $6{,}5518 \times 10^{-8}$ & $-4{,}4353 \times 10^{-8}$ & $6{,}3852 \times 10^{-8}$ & $-4{,}3231 \times 10^{-8}$ & $6{,}6829 \times 10^{-8}$ & $-5{,}2644 \times 10^{-8}$ \\
+      \bottomrule
+    \end{tabular}%
+  }
+\end{table}
+{\footnotesize\textit{Nota:} nos nós do engaste ($x = 0$), a imposição das condições de contorno em \texttt{feaplyc2.m} produz apenas resíduo numérico desprezível ($\le 5 \times 10^{-21}\text{ m}$), essencialmente nulo.}
+
+\begin{table}[H]
+  \centering
+  \caption{Tensões constantes ($\sigma_x$, $\sigma_y$ e $\tau_{xy}$ em kPa) em cada elemento para as três discretizações.}
+  \begin{tabular}{@{}lcrrr@{}}
+    \toprule
+    Discretização & Elemento & $\sigma_x$ (kPa) & $\sigma_y$ (kPa) & $\tau_{xy}$ (kPa) \\
+    \midrule
+    3 elementos & E1 & $2{,}5590$ & $0{,}7677$ & $-0{,}7743$ \\
+                & E2 & $1{,}6925$ & $-0{,}3075$ & $-0{,}2516$ \\
+                & E3 & $2{,}0559$ & $0{,}0559$ & $-0{,}0559$ \\
+    \midrule
+    4 elementos & E1 & $1{,}5802$ & $-0{,}2682$ & $-0{,}4198$ \\
+                & E2 & $2{,}4198$ & $0{,}7259$ & $-0{,}9135$ \\
+                & E3 & $1{,}9867$ & $-0{,}0133$ & $-0{,}0133$ \\
+                & E4 & $2{,}0133$ & $-0{,}1383$ & $0{,}0133$ \\
+    \midrule
+    8 elementos & E1 & $1{,}1501$ & $-0{,}0806$ & $-0{,}3665$ \\
+                & E2 & $2{,}8499$ & $0{,}8550$ & $-0{,}9668$ \\
+                & E3 & $1{,}7765$ & $-0{,}4002$ & $-0{,}4470$ \\
+                & E4 & $2{,}2235$ & $0{,}2415$ & $-0{,}8863$ \\
+                & E5 & $1{,}9566$ & $-0{,}0806$ & $-0{,}0869$ \\
+                & E6 & $2{,}0434$ & $-0{,}3201$ & $0{,}0869$ \\
+                & E7 & $1{,}9931$ & $-0{,}0276$ & $-0{,}0138$ \\
+                & E8 & $2{,}0069$ & $-0{,}0655$ & $0{,}0138$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.78\textwidth]{saida/deformada_3_elementos.png}
+  \caption{Configuração deformada da chapa para 3 elementos finitos.}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.98\textwidth]{saida/tensoes_3_elementos.png}
+  \caption{Distribuição de tensões $\sigma_x$, $\sigma_y$ e $\tau_{xy}$ para 3 elementos finitos.}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.78\textwidth]{saida/deformada_4_elementos.png}
+  \caption{Configuração deformada da chapa para 4 elementos finitos.}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.98\textwidth]{saida/tensoes_4_elementos.png}
+  \caption{Distribuição de tensões $\sigma_x$, $\sigma_y$ e $\tau_{xy}$ para 4 elementos finitos.}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.78\textwidth]{saida/deformada_8_elementos.png}
+  \caption{Configuração deformada da chapa para 8 elementos finitos.}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.98\textwidth]{saida/tensoes_8_elementos.png}
+  \caption{Distribuição de tensões $\sigma_x$, $\sigma_y$ e $\tau_{xy}$ para 8 elementos finitos.}
+\end{figure}
+
+Observa-se pelos resultados da Tabela~3 que o refinamento da malha tem efeito significativo nos deslocamentos, especialmente na direção vertical ($v$): no ponto de aplicação da carga $F$ em $(3{,}0;\; 3{,}0)$, o deslocamento vertical passa de $-3{,}0198 \times 10^{-8}\text{ m}$ (3 elementos) para $-3{,}5627 \times 10^{-8}\text{ m}$ (4 elementos) e $-4{,}1459 \times 10^{-8}\text{ m}$ (8 elementos), enquanto na extremidade superior direita $(6{,}0;\; 3{,}0)$ varia de $-4{,}4353 \times 10^{-8}\text{ m}$ até $-5{,}2644 \times 10^{-8}\text{ m}$. Esse comportamento é esperado para elementos triangulares lineares (CST), cujo campo de deformação constante torna malhas muito grossas artificialmente rígidas à flexão; conforme se aumenta a discretização, a estrutura aproxima melhor o comportamento flexional e os deslocamentos crescem em módulo.
+
+Quanto às tensões (Tabela~4), a distribuição obtida é fisicamente coerente com os carregamentos aplicados. Na metade direita da chapa ($x > 3\text{ m}$), onde não há ação direta da força transversal $F$ e predomina a tração axial gerada por $q = 2\text{ kN/m}$ com espessura $t = 1\text{ m}$, as tensões convergem para $\sigma_x \approx q/t = 2{,}00\text{ kPa}$, com $\sigma_y$ e $\tau_{xy}$ próximos de zero (por exemplo, $1{,}9931\text{ kPa}$ e $2{,}0069\text{ kPa}$ em E7 e E8 da malha de 8 elementos). Já na metade esquerda junto ao engaste ($x < 3\text{ m}$), somam-se a tração axial, o momento fletor e o esforço cortante provocados por $F$, elevando $\sigma_x$ na borda superior tracionada pela flexão (atingindo $2{,}8499\text{ kPa}$ em E2 na malha de 8 elementos), reduzindo $\sigma_x$ na região inferior comprimida pela flexão ($1{,}1501\text{ kPa}$ em E1) e gerando tensões de cisalhamento negativas ($\tau_{xy}$ entre $-0{,}3665\text{ kPa}$ e $-0{,}9668\text{ kPa}$).
+
+\end{document}
